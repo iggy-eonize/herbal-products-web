@@ -5,13 +5,9 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { PremiumButton } from "@/components/ui/premium-button";
 import { PremiumCard, PremiumCardContent, PremiumCardHeader } from "@/components/ui/premium-card";
-import { products, type Product } from "@/lib/products";
+import { useCart } from "@/lib/supabase/cart-context";
+import { useSupabase } from "@/lib/supabase/provider";
 import { formatPrice, generateOrderReference, generatePaymentReference } from "@/lib/utils";
-
-interface CartItem {
-  product: Product;
-  quantity: number;
-}
 
 const PAYMENT_METHODS = [
   {
@@ -49,19 +45,19 @@ const COURIER_OPTIONS = [
     id: "jnt",
     name: "J&T Express",
     description: "2-3 business days • Tracking included",
-    fee: 120,
+    fee: 12000,
   },
   {
     id: "flash",
     name: "Flash Express",
     description: "2-3 business days • Tracking included",
-    fee: 120,
+    fee: 12000,
   },
   {
     id: "lbc",
     name: "LBC Express",
     description: "3-5 business days • Tracking included",
-    fee: 150,
+    fee: 15000,
   },
   {
     id: "pickup",
@@ -73,13 +69,8 @@ const COURIER_OPTIONS = [
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const [cartItems, setCartItems] = useState<CartItem[]>(() => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("orominda-cart");
-      if (saved) return JSON.parse(saved);
-    }
-    return [];
-  });
+  const { supabase, user } = useSupabase();
+  const { items, subtotal, clearCart, loading: cartLoading } = useCart();
   const [step, setStep] = useState<"shipping" | "payment" | "review">("shipping");
   const [loading, setLoading] = useState(false);
 
@@ -101,18 +92,23 @@ export default function CheckoutPage() {
   const [bankTransferProof, setBankTransferProof] = useState<File | null>(null);
 
   // Computed values
-  const subtotal = cartItems.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
   const selectedCourier = COURIER_OPTIONS.find((c) => c.id === shippingForm.courierId);
-  const shippingFee = selectedCourier?.fee || 120;
+  const shippingFee = selectedCourier?.fee || 12000;
   const total = subtotal + shippingFee;
   const orderRef = generateOrderReference();
   const paymentRef = generatePaymentReference();
 
   useEffect(() => {
-    if (cartItems.length === 0) {
+    if (!user) {
+      router.push("/login?redirect=/checkout");
+    }
+  }, [user, router]);
+
+  useEffect(() => {
+    if (!cartLoading && items.length === 0) {
       router.push("/cart");
     }
-  }, [cartItems.length, router]);
+  }, [items.length, cartLoading, router]);
 
   const handleShippingSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -125,50 +121,58 @@ export default function CheckoutPage() {
   };
 
   const handlePlaceOrder = async () => {
+    if (!user) return;
     setLoading(true);
 
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    try {
+      // Create order in Supabase
+      const { data: order, error } = await supabase
+        .from("orders")
+        .insert({
+          reference: orderRef,
+          payment_reference: paymentRef,
+          user_id: user.id,
+          customer_name: shippingForm.fullName,
+          customer_email: shippingForm.email,
+          customer_phone: shippingForm.phone,
+          shipping_address: shippingForm,
+          courier: selectedCourier,
+          payment_method: paymentMethod,
+          payment_status: paymentMethod === "cod" ? "pending" : "pending",
+          items: items.map((item) => ({
+            product_id: item.product.id,
+            product_name: item.product.name,
+            quantity: item.quantity,
+            unit_price: item.product.price,
+            total_price: item.product.price * item.quantity,
+          })),
+          subtotal,
+          shipping_fee: shippingFee,
+          total,
+          status: "pending_payment",
+          notes: shippingForm.notes,
+        })
+        .select()
+        .single();
 
-    // Create order object
-    const order = {
-      reference: orderRef,
-      paymentReference: paymentRef,
-      items: cartItems.map((item) => ({
-        productId: item.product.id,
-        productName: item.product.name,
-        quantity: item.quantity,
-        unitPrice: item.product.price,
-        totalPrice: item.product.price * item.quantity,
-      })),
-      shipping: shippingForm,
-      courier: selectedCourier,
-      paymentMethod,
-      subtotal,
-      shippingFee,
-      total,
-      status: paymentMethod === "cod" ? "pending_payment" : "pending_payment",
-      createdAt: new Date().toISOString(),
-    };
+      if (error) throw error;
 
-    // Save to localStorage (in real app, send to API)
-    const orders = JSON.parse(localStorage.getItem("orominda-orders") || "[]");
-    orders.push(order);
-    localStorage.setItem("orominda-orders", JSON.stringify(orders));
+      // Clear cart after successful order
+      await clearCart();
 
-    // Clear cart
-    localStorage.removeItem("orominda-cart");
-
-    setLoading(false);
-    router.push(`/checkout/success?ref=${orderRef}`);
+      setLoading(false);
+      router.push(`/checkout/success?ref=${orderRef}`);
+    } catch (error) {
+      console.error("Order error:", error);
+      alert("Failed to place order. Please try again.");
+      setLoading(false);
+    }
   };
 
-  if (cartItems.length === 0) {
+  if (!user || cartLoading || items.length === 0) {
     return (
       <main className="flex-1 flex items-center justify-center px-4">
-        <Link href="/cart">
-          <PremiumButton variant="default">Go to Cart</PremiumButton>
-        </Link>
+        <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" />
       </main>
     );
   }
@@ -533,7 +537,7 @@ export default function CheckoutPage() {
                     <h2 className="font-display text-xl font-bold text-foreground">Order Items</h2>
                   </PremiumCardHeader>
                   <PremiumCardContent className="space-y-4">
-                    {cartItems.map((item) => (
+                    {items.map((item) => (
                       <div key={item.product.id} className="flex gap-4">
                         <div className="w-16 h-16 flex-shrink-0 rounded-xl overflow-hidden bg-gradient-to-br from-muted/50 to-muted/30">
                           <span className="absolute inset-0 flex items-center justify-center text-2xl">

@@ -5,38 +5,40 @@ import Image from "next/image";
 import Link from "next/link";
 import { PremiumButton } from "@/components/ui/premium-button";
 import { PremiumCard, PremiumCardContent, PremiumCardHeader } from "@/components/ui/premium-card";
+import { products, getProduct } from "@/lib/products";
 import { type Product } from "@/lib/products";
 import { formatPrice, cn } from "@/lib/utils";
+import { useCart } from "@/lib/supabase/cart-context";
+import { useSupabase } from "@/lib/supabase/provider";
 
 interface ProductDetailClientProps {
   product: Product;
 }
 
 export default function ProductDetailClient({ product }: ProductDetailClientProps) {
+  const { supabase, user } = useSupabase();
+  const { addToCart, loading: cartLoading } = useCart();
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(product.moq);
   const [addedToCart, setAddedToCart] = useState(false);
 
   const handleAddToCart = () => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("orominda-cart");
-      const cart = saved ? JSON.parse(saved) : [];
-      const existingIndex = cart.findIndex((item: any) => item.product.id === product.id);
-      
-      if (existingIndex >= 0) {
-        cart[existingIndex].quantity += quantity;
-      } else {
-        cart.push({ product, quantity });
-      }
-      
-      localStorage.setItem("orominda-cart", JSON.stringify(cart));
+    if (!user) {
+      window.location.href = `/login?redirect=/shop/${product.slug}`;
+      return;
     }
+    addToCart(product, quantity);
     setAddedToCart(true);
     setTimeout(() => setAddedToCart(false), 3000);
   };
 
   const incrementQuantity = () => setQuantity((q) => q + 1);
   const decrementQuantity = () => setQuantity((q) => Math.max(product.moq, q - 1));
+
+  // Get related products from static data
+  const relatedProducts = products
+    .filter((p) => p.id !== product.id && p.inStock)
+    .slice(0, 3);
 
   return (
     <main className="flex-1">
@@ -229,7 +231,7 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
               <div className="pt-2">
                 <PremiumButton
                   onClick={handleAddToCart}
-                  disabled={!product.inStock}
+                  disabled={!product.inStock || cartLoading}
                   size="xl"
                   className="w-full"
                   variant="default"
@@ -386,36 +388,33 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
               You May Also Like
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {products
-                .filter((p) => p.id !== product.id && p.inStock)
-                .slice(0, 3)
-                .map((relatedProduct) => (
-                  <Link key={relatedProduct.id} href={`/shop/${relatedProduct.slug}`} className="group">
-                    <PremiumCard variant="elevated" hover>
-                      <div className="relative aspect-square overflow-hidden bg-gradient-to-br from-muted/50 to-muted/30">
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <span className="text-5xl opacity-50 group-hover:opacity-70 transition-opacity">
-                            {relatedProduct.category === "oil" ? "🌿" : "🌱"}
-                          </span>
-                        </div>
+              {relatedProducts.map((relatedProduct) => (
+                <Link key={relatedProduct.id} href={`/shop/${relatedProduct.slug}`} className="group">
+                  <PremiumCard variant="elevated" hover>
+                    <div className="relative aspect-square overflow-hidden bg-gradient-to-br from-muted/50 to-muted/30">
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <span className="text-5xl opacity-50 group-hover:opacity-70 transition-opacity">
+                          {relatedProduct.category === "oil" ? "🌿" : "🌱"}
+                        </span>
                       </div>
-                      <PremiumCardContent className="pt-4">
-                        <h3 className="font-display text-lg font-bold text-foreground mb-1 group-hover:text-primary transition-colors">
-                          {relatedProduct.name}
-                        </h3>
-                        <p className="text-xs text-muted-foreground italic mb-2">
-                          {relatedProduct.scientificName}
-                        </p>
-                        <div className="flex items-baseline justify-between">
-                          <span className="font-display text-xl font-bold text-foreground">
-                            {formatPrice(relatedProduct.price)}
-                          </span>
-                          <span className="text-sm text-primary font-medium">View →</span>
-                        </div>
-                      </PremiumCardContent>
-                    </PremiumCard>
-                  </Link>
-                ))}
+                    </div>
+                    <PremiumCardContent className="pt-4">
+                      <h3 className="font-display text-lg font-bold text-foreground mb-1 group-hover:text-primary transition-colors">
+                        {relatedProduct.name}
+                      </h3>
+                      <p className="text-xs text-muted-foreground italic mb-2">
+                        {relatedProduct.scientificName}
+                      </p>
+                      <div className="flex items-baseline justify-between">
+                        <span className="font-display text-xl font-bold text-foreground">
+                          {formatPrice(relatedProduct.price)}
+                        </span>
+                        <span className="text-sm text-primary font-medium">View →</span>
+                      </div>
+                    </PremiumCardContent>
+                  </PremiumCard>
+                </Link>
+              ))}
             </div>
           </section>
         </div>

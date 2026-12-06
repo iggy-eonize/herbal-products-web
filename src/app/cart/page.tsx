@@ -1,61 +1,59 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { PremiumButton } from "@/components/ui/premium-button";
 import { PremiumCard, PremiumCardContent, PremiumCardHeader } from "@/components/ui/premium-card";
-import { products, type Product } from "@/lib/products";
-import { formatPrice, generateOrderReference } from "@/lib/utils";
+import { useCart } from "@/lib/supabase/cart-context";
+import { formatPrice } from "@/lib/utils";
+import { useSupabase } from "@/lib/supabase/provider";
 
-interface CartItem {
-  product: Product;
-  quantity: number;
-}
+export const dynamic = "force-dynamic";
 
 export default function CartPage() {
-  const [cartItems, setCartItems] = useState<CartItem[]>(() => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("orominda-cart");
-      if (saved) return JSON.parse(saved);
-    }
-    return [];
-  });
+  const router = useRouter();
+  const { items, loading, updateQuantity, removeItem, clearCart, subtotal, itemCount, refreshCart } = useCart();
+  const { user } = useSupabase();
   const [couponCode, setCouponCode] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
 
-  useEffect(() => {
-    localStorage.setItem("orominda-cart", JSON.stringify(cartItems));
-  }, [cartItems]);
-
-  const updateQuantity = (productId: string, quantity: number) => {
-    if (quantity < 1) {
-      removeItem(productId);
-      return;
-    }
-    setCartItems((prev) =>
-      prev.map((item) =>
-        item.product.id === productId ? { ...item, quantity } : item
-      )
-    );
-  };
-
-  const removeItem = (productId: string) => {
-    setCartItems((prev) => prev.filter((item) => item.product.id !== productId));
-  };
-
-  const clearCart = () => setCartItems([]);
-
-  const subtotal = cartItems.reduce(
-    (sum, item) => sum + item.product.price * item.quantity,
-    0
-  );
-  const discount = appliedCoupon ? subtotal * 0.1 : 0; // 10% off for demo
-  const shipping = subtotal > 2000 ? 0 : 150; // Free shipping over ₱2000
+  const discount = appliedCoupon ? subtotal * 0.1 : 0;
+  const shipping = subtotal > 200000 ? 0 : 15000;
   const total = subtotal - discount + shipping;
 
-  if (cartItems.length === 0) {
+  if (loading) {
     return (
       <main className="flex-1 flex items-center justify-center px-4">
+        <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+      </main>
+    );
+  }
+
+  if (!user) {
+    return (
+      <main className="flex-1 flex items-center justify-center px-4 py-16">
+        <div className="text-center max-w-md">
+          <div className="text-8xl mb-6">🛒</div>
+          <h1 className="font-display text-3xl font-bold text-foreground mb-4">
+            Please Sign In
+          </h1>
+          <p className="text-muted-foreground mb-8">
+            You need to be signed in to view and manage your cart.
+          </p>
+          <Link href="/login?redirect=/cart">
+            <PremiumButton size="lg" variant="default">
+              Sign In
+            </PremiumButton>
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  if (items.length === 0) {
+    return (
+      <main className="flex-1 flex items-center justify-center px-4 py-16">
         <div className="text-center max-w-md">
           <div className="text-8xl mb-6">🛒</div>
           <h1 className="font-display text-3xl font-bold text-foreground mb-4">
@@ -86,14 +84,14 @@ export default function CartPage() {
               Shopping Cart
             </h1>
             <p className="text-muted-foreground mt-1">
-              {cartItems.length} item{cartItems.length !== 1 ? "s" : ""} in your cart
+              {itemCount} item{itemCount !== 1 ? "s" : ""} in your cart
             </p>
           </div>
 
           <div className="grid lg:grid-cols-3 gap-8">
             {/* Cart Items */}
             <div className="lg:col-span-2 space-y-4">
-              {cartItems.map((item) => (
+              {items.map((item) => (
                 <PremiumCard key={item.product.id} variant="elevated">
                   <div className="p-4 sm:p-6">
                     <div className="flex gap-4 sm:gap-6">
@@ -225,7 +223,7 @@ export default function CartPage() {
                 <PremiumCardContent className="space-y-4">
                   <div className="space-y-3 border-t border-border pt-4">
                     <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Subtotal ({cartItems.length} items)</span>
+                      <span className="text-muted-foreground">Subtotal ({itemCount} items)</span>
                       <span className="font-medium">{formatPrice(subtotal)}</span>
                     </div>
                     {discount > 0 && (
@@ -244,9 +242,9 @@ export default function CartPage() {
                         )}
                       </span>
                     </div>
-                    {shipping > 0 && subtotal < 2000 && (
+                    {shipping > 0 && subtotal < 200000 && (
                       <p className="text-xs text-muted-foreground">
-                        Add {formatPrice(2000 - subtotal)} more for free shipping!
+                        Add {formatPrice(200000 - subtotal)} more for free shipping!
                       </p>
                     )}
                   </div>

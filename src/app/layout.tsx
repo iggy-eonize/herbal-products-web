@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
+import { SupabaseProvider } from "@/lib/supabase/provider";
+import { CartProvider } from "@/lib/supabase/cart-context";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -39,6 +41,7 @@ export const metadata: Metadata = {
     locale: "en_PH",
     siteName: "Orominda Herbal Wellness",
   },
+  metadataBase: new URL("https://herbal-products-web.vercel.app"),
 };
 
 export default function RootLayout({
@@ -49,9 +52,13 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} ${playfair.variable}`}>
       <body className="min-h-screen bg-background font-sans antialiased text-foreground">
-        <div className="flex min-h-screen flex-col">
-          {children}
-        </div>
+        <SupabaseProvider>
+          <CartProvider>
+            <div className="flex min-h-screen flex-col">
+              {children}
+            </div>
+          </CartProvider>
+        </SupabaseProvider>
       </body>
     </html>
   );
