@@ -4,6 +4,7 @@ import { PremiumCard, PremiumCardContent } from "@/components/ui/premium-card";
 import { PremiumButton } from "@/components/ui/premium-button";
 import Link from "next/link";
 import { formatPrice } from "@/lib/utils";
+import Image from "next/image";
 
 export const metadata: Metadata = {
   title: "Shop Herbal Supplements",
@@ -69,11 +70,13 @@ export default function ShopPage() {
               >
                 <PremiumCard variant="elevated" hover>
                   <div className="relative aspect-square overflow-hidden bg-gradient-to-br from-muted/50 to-muted/30">
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="text-6xl opacity-50 group-hover:opacity-70 transition-opacity">
-                        {product.category === "oil" ? "🌿" : "🌱"}
-                      </span>
-                    </div>
+                    <Image
+                      src={product.images[0]}
+                      alt={product.name}
+                      fill
+                      className="object-cover group-hover:scale-105 transition-transform duration-300"
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    />
                     {product.featured && (
                       <span className="absolute top-3 left-3 px-2 py-1 text-xs font-medium bg-primary/90 text-primary-foreground rounded-full">
                         Featured

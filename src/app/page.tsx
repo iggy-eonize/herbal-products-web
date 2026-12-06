@@ -3,6 +3,7 @@ import { PremiumButton } from "@/components/ui/premium-button";
 import { PremiumCard, PremiumCardContent } from "@/components/ui/premium-card";
 import { products, getFeaturedProducts } from "@/lib/products";
 import { formatPrice } from "@/lib/utils";
+import Image from "next/image";
 
 const benefits = [
   {
@@ -129,11 +130,13 @@ export default function HomePage() {
               >
                 <PremiumCard variant="elevated" hover>
                   <div className="relative aspect-square overflow-hidden bg-gradient-to-br from-muted/50 to-muted/30">
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="text-6xl opacity-50 group-hover:opacity-70 transition-opacity">
-                        {product.category === "oil" ? "🌿" : "🌱"}
-                      </span>
-                    </div>
+                    <Image
+                      src={product.images[0]}
+                      alt={product.name}
+                      fill
+                      className="object-cover group-hover:scale-105 transition-transform duration-300"
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                    />
                     {product.featured && (
                       <span className="absolute top-3 left-3 px-2 py-1 text-xs font-medium bg-primary/90 text-primary-foreground rounded-full">
                         Featured
