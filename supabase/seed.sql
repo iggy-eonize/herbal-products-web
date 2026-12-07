@@ -1,6 +1,7 @@
 -- Seed products
-INSERT INTO products (slug, name, scientific_name, subtitle, description, short_description, category, price, original_price, unit, count, dosage, benefits, ingredients, images, thumbnail, in_stock, low_stock, featured, moq) VALUES
+INSERT INTO products (id, slug, name, scientific_name, subtitle, description, short_description, category, price, original_price, unit, count, dosage, benefits, ingredients, images, thumbnail, in_stock, low_stock, featured, moq) VALUES
 (
+  'moringa',
   'moringa',
   'Moringa',
   'Moringa oleifera',
@@ -8,8 +9,8 @@ INSERT INTO products (slug, name, scientific_name, subtitle, description, short_
   'Our premium Moringa capsules are sourced from the pristine farms of Catanduanes. Known as the ''Miracle Tree,'' Moringa oleifera is packed with 90+ nutrients, 46 antioxidants, and all 9 essential amino acids. Each capsule delivers pure, concentrated nutrition to support your daily wellness journey.',
   'Pure Moringa oleifera capsules for energy, immunity, and overall wellness. 500mg × 50 capsules.',
   'capsule',
-  45000, -- ₱450 in centavos
-  52000, -- ₱520 in centavos
+  450,
+  520,
   'capsules',
   '50 capsules',
   '500 mg | 50 Capsules',
@@ -36,14 +37,15 @@ INSERT INTO products (slug, name, scientific_name, subtitle, description, short_
 ),
 (
   'turmeric-black-pepper',
+  'turmeric-black-pepper',
   'Turmeric with Black Pepper',
   'Curcuma longa',
   'Enhanced Curcumin Absorption',
   'Our Turmeric with Black Pepper capsules combine the powerful anti-inflammatory properties of curcumin with piperine from black pepper, which enhances curcumin absorption by up to 2000%. Sourced from organically grown turmeric roots in Catanduanes.',
   'Curcuma longa with black pepper for maximum absorption. Anti-inflammatory, joint support, liver detox. 500mg × 50 capsules.',
   'capsule',
-  48000, -- ₱480 in centavos
-  55000, -- ₱550 in centavos
+  480,
+  550,
   'capsules',
   '50 capsules',
   '500 mg | 50 Capsules',
@@ -71,14 +73,15 @@ INSERT INTO products (slug, name, scientific_name, subtitle, description, short_
 ),
 (
   'gotu-kola-oil',
+  'gotu-kola-oil',
   'Gotu Kola (Cica) Oil',
   'Centella asiatica',
   'Skin Regeneration & Collagen Boost',
   'Our Gotu Kola Oil is a premium topical formulation infused with Centella asiatica, known as the ''herb of longevity.'' Blended with coconut oil, vitamin E, lavender, and rose oils for deep skin nourishment. Promotes collagen synthesis, wound healing, and scalp health.',
   'Centella asiatica infused oil for skin repair, collagen boost, and hair health. 120ml bottle.',
   'oil',
-  52000, -- ₱520 in centavos
-  60000, -- ₱600 in centavos
+  520,
+  600,
   'ml',
   '120 ml',
   '120 ml',
@@ -108,14 +111,15 @@ INSERT INTO products (slug, name, scientific_name, subtitle, description, short_
 ),
 (
   'chanca-piedra',
+  'chanca-piedra',
   'Chanca Piedra',
   'Phyllanthus niruri',
   'Stone Breaker',
   'Traditionally known as ''Stone Breaker,'' Chanca Piedra has been used for centuries in Ayurvedic and Amazonian medicine for kidney and gallbladder health. Our capsules contain pure Phyllanthus niruri to support urinary tract health, liver detoxification, and healthy blood pressure.',
   'Phyllanthus niruri for kidney stones, gallstones, and liver support. 500mg × 50 capsules.',
   'capsule',
-  46000, -- ₱460 in centavos
-  53000, -- ₱530 in centavos
+  460,
+  530,
   'capsules',
   '50 capsules',
   '500 mg | 50 Capsules',

@@ -1,14 +1,13 @@
--- Enable UUID extension
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-
 -- Custom types
 CREATE TYPE product_category AS ENUM ('capsule', 'oil');
 CREATE TYPE order_status AS ENUM ('pending_payment', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled');
 CREATE TYPE payment_status AS ENUM ('pending', 'paid', 'failed', 'refunded');
 
 -- Products table
+-- id matches the static slugs used by the frontend (e.g. "moringa") so cart
+-- FK inserts from the client never need a UUID lookup.
 CREATE TABLE products (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id TEXT PRIMARY KEY,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW(),
   slug TEXT UNIQUE NOT NULL,
@@ -18,7 +17,7 @@ CREATE TABLE products (
   description TEXT NOT NULL,
   short_description TEXT NOT NULL,
   category product_category NOT NULL,
-  price INTEGER NOT NULL, -- stored in centavos (PHP)
+  price INTEGER NOT NULL, -- whole Philippine pesos (matches app formatting)
   original_price INTEGER,
   unit TEXT NOT NULL,
   count TEXT NOT NULL,
@@ -45,18 +44,18 @@ CREATE TABLE profiles (
 
 -- Cart items table
 CREATE TABLE cart_items (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW(),
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
   quantity INTEGER NOT NULL DEFAULT 1,
   UNIQUE(user_id, product_id)
 );
 
 -- Orders table
 CREATE TABLE orders (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW(),
   reference TEXT UNIQUE NOT NULL,
@@ -171,3 +170,17 @@ CREATE INDEX idx_orders_user_id ON orders(user_id);
 CREATE INDEX idx_orders_reference ON orders(reference);
 CREATE INDEX idx_orders_status ON orders(status);
 CREATE INDEX idx_cart_items_user_id ON cart_items(user_id);
+
+-- Auto-create a profile row whenever a user signs up
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO public.profiles (id, full_name)
+  VALUES (NEW.id, NEW.raw_user_meta_data->>'full_name');
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
