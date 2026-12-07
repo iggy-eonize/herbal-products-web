@@ -9,10 +9,15 @@ interface CartItem {
   quantity: number;
 }
 
+interface AddResult {
+  ok: boolean;
+  needsAuth?: boolean;
+}
+
 interface CartContextType {
   items: CartItem[];
   loading: boolean;
-  addToCart: (product: Product, quantity?: number) => Promise<void>;
+  addToCart: (product: Product, quantity?: number) => Promise<AddResult>;
   updateQuantity: (productId: string, quantity: number) => Promise<void>;
   removeItem: (productId: string) => Promise<void>;
   clearCart: () => Promise<void>;
@@ -24,12 +29,12 @@ interface CartContextType {
 const CartContext = createContext<CartContextType | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const { supabase, user, loading: authLoading } = useSupabase();
+  const { supabase, user, loading: authLoading, configured } = useSupabase();
   const [items, setItems] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchCart = useCallback(async () => {
-    if (!user) {
+    if (!user || !configured) {
       setItems([]);
       setLoading(false);
       return;
@@ -39,15 +44,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
     try {
       const { data, error } = await supabase
         .from("cart_items")
-        .select(`
-          *,
-          products (*)
-        `)
+        .select(`*, products (*)`)
         .eq("user_id", user.id);
 
       if (error) throw error;
 
-      const cartItems: CartItem[] = (data || []).map(item => ({
+      const cartItems: CartItem[] = (data || []).map((item: any) => ({
         product: item.products as Product,
         quantity: item.quantity,
       }));
@@ -58,7 +60,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [supabase, user]);
+  }, [supabase, user, configured]);
 
   useEffect(() => {
     if (!authLoading) {
@@ -66,15 +68,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [fetchCart, authLoading]);
 
-  const addToCart = async (product: Product, quantity: number = 1) => {
-    if (!user) {
-      // Redirect to login or show message
-      window.location.href = "/login?redirect=/shop";
-      return;
-    }
+  const addToCart = async (product: Product, quantity: number = 1): Promise<AddResult> => {
+    if (!user) return { ok: false, needsAuth: true };
+    if (!configured) return { ok: false };
 
     try {
-      // Check if item exists
       const { data: existing } = await supabase
         .from("cart_items")
         .select("*")
@@ -93,13 +91,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
           .insert({ user_id: user.id, product_id: product.id, quantity });
       }
       await fetchCart();
+      return { ok: true };
     } catch (error) {
       console.error("Error adding to cart:", error);
+      return { ok: false };
     }
   };
 
   const updateQuantity = async (productId: string, quantity: number) => {
-    if (!user) return;
+    if (!user || !configured) return;
 
     try {
       if (quantity <= 0) {
@@ -122,7 +122,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   };
 
   const removeItem = async (productId: string) => {
-    if (!user) return;
+    if (!user || !configured) return;
 
     try {
       await supabase
@@ -137,13 +137,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   };
 
   const clearCart = async () => {
-    if (!user) return;
+    if (!user || !configured) return;
 
     try {
-      await supabase
-        .from("cart_items")
-        .delete()
-        .eq("user_id", user.id);
+      await supabase.from("cart_items").delete().eq("user_id", user.id);
       setItems([]);
     } catch (error) {
       console.error("Error clearing cart:", error);
@@ -154,17 +151,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
-    <CartContext.Provider value={{
-      items,
-      loading: loading || authLoading,
-      addToCart,
-      updateQuantity,
-      removeItem,
-      clearCart,
-      subtotal,
-      itemCount,
-      refreshCart: fetchCart,
-    }}>
+    <CartContext.Provider
+      value={{
+        items,
+        loading: loading || authLoading,
+        addToCart,
+        updateQuantity,
+        removeItem,
+        clearCart,
+        subtotal,
+        itemCount,
+        refreshCart: fetchCart,
+      }}
+    >
       {children}
     </CartContext.Provider>
   );

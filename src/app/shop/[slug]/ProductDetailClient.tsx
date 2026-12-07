@@ -4,40 +4,62 @@ import { useState } from "react";
 import Link from "next/link";
 import { PremiumButton } from "@/components/ui/premium-button";
 import { PremiumCard, PremiumCardContent, PremiumCardHeader } from "@/components/ui/premium-card";
-import { products, getProduct } from "@/lib/products";
+import { products } from "@/lib/products";
 import { type Product } from "@/lib/products";
 import { formatPrice, cn } from "@/lib/utils";
 import { useCart } from "@/lib/supabase/cart-context";
 import { useSupabase } from "@/lib/supabase/provider";
+import { useToast } from "@/components/ui/toast";
 
 interface ProductDetailClientProps {
   product: Product;
 }
 
 export default function ProductDetailClient({ product }: ProductDetailClientProps) {
-  const { supabase, user } = useSupabase();
+  const { user, configured } = useSupabase();
   const { addToCart, loading: cartLoading } = useCart();
+  const { toast } = useToast();
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(product.moq);
   const [addedToCart, setAddedToCart] = useState(false);
 
-  const handleAddToCart = () => {
-    if (!user) {
-      window.location.href = `/login?redirect=/shop/${product.slug}`;
+  const handleAddToCart = async () => {
+    if (!configured) {
+      toast({
+        title: "Store backend not connected",
+        description: "Supabase keys need to be configured before ordering.",
+        variant: "error",
+      });
       return;
     }
-    addToCart(product, quantity);
-    setAddedToCart(true);
-    setTimeout(() => setAddedToCart(false), 3000);
+    if (!user) {
+      toast({
+        title: "Sign in to add items",
+        description: "Create a free account to start your cart.",
+        variant: "info",
+        action: { label: "Sign in", href: `/login?redirect=/shop/${product.slug}` },
+      });
+      return;
+    }
+
+    const result = await addToCart(product, quantity);
+    if (result.ok) {
+      setAddedToCart(true);
+      setTimeout(() => setAddedToCart(false), 2500);
+      toast({
+        title: "Added to cart",
+        description: `${quantity} × ${product.name}`,
+        action: { label: "View cart", href: "/cart" },
+      });
+    } else {
+      toast({ title: "Could not add to cart", description: "Please try again.", variant: "error" });
+    }
   };
 
   const incrementQuantity = () => setQuantity((q) => q + 1);
   const decrementQuantity = () => setQuantity((q) => Math.max(product.moq, q - 1));
 
-  // Get related products from static data
-  const relatedProducts = products
-    .filter((p) => p.id !== product.id && p.inStock)
-    .slice(0, 3);
+  const relatedProducts = products.filter((p) => p.id !== product.id && p.inStock).slice(0, 3);
 
   return (
     <main className="flex-1">
@@ -53,15 +75,13 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
               <Link href="/shop" className="hover:text-foreground transition-colors">Shop</Link>
             </li>
             <li aria-hidden="true">/</li>
-            <li className="text-foreground font-medium truncate max-w-[200px]">
-              {product.name}
-            </li>
+            <li className="text-foreground font-medium truncate max-w-[200px]">{product.name}</li>
           </ol>
         </div>
       </nav>
 
       {/* Product Content */}
-      <section className="px-4 pb-16">
+      <section className="px-4 pb-28 lg:pb-16">
         <div className="container-main">
           <div className="grid lg:grid-cols-2 gap-8 lg:gap-12">
             {/* Product Gallery */}
@@ -118,7 +138,6 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
 
             {/* Product Info */}
             <div className="space-y-6">
-              {/* Category & Badges */}
               <div className="flex flex-wrap items-center gap-3">
                 <span className="px-3 py-1 text-xs font-medium bg-primary/10 text-primary rounded-full">
                   {product.category === "capsule" ? "Herbal Supplement" : "Topical Oil"}
@@ -128,31 +147,19 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
                     Featured
                   </span>
                 )}
-                {product.lowStock && product.inStock && (
-                  <span className="px-3 py-1 text-xs font-medium bg-yellow-100 text-yellow-800 rounded-full">
-                    Only few left
-                  </span>
-                )}
               </div>
 
-              {/* Title & Scientific Name */}
               <div>
                 <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-foreground mb-2">
                   {product.name}
                 </h1>
-                <p className="text-lg text-muted-foreground italic">
-                  {product.scientificName}
-                </p>
+                <p className="text-lg text-muted-foreground italic">{product.scientificName}</p>
               </div>
 
-              {/* Subtitle */}
               {product.subtitle && (
-                <p className="text-lg font-medium text-accent">
-                  {product.subtitle}
-                </p>
+                <p className="text-lg font-medium text-accent">{product.subtitle}</p>
               )}
 
-              {/* Price */}
               <div className="flex items-baseline gap-3 flex-wrap">
                 <span className="font-display text-4xl font-bold text-foreground">
                   {formatPrice(product.price)}
@@ -162,22 +169,14 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
                     {formatPrice(product.originalPrice)}
                   </span>
                 )}
-                <span className="text-muted-foreground ml-auto">
-                  / {product.unit}
-                </span>
+                <span className="text-muted-foreground ml-auto">/ {product.unit}</span>
               </div>
 
-              {/* Dosage Info */}
               <div className="px-4 py-3 bg-muted/50 rounded-xl border border-border">
-                <p className="font-medium text-foreground">
-                  {product.dosage}
-                </p>
+                <p className="font-medium text-foreground">{product.dosage}</p>
               </div>
 
-              {/* Short Description */}
-              <p className="text-muted-foreground leading-relaxed">
-                {product.description}
-              </p>
+              <p className="text-muted-foreground leading-relaxed">{product.description}</p>
 
               {/* Quantity Selector */}
               <div className="pt-4 border-t border-border">
@@ -222,8 +221,8 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
                 </div>
               </div>
 
-              {/* Add to Cart Button */}
-              <div className="pt-2">
+              {/* Add to Cart (desktop) */}
+              <div className="pt-2 hidden lg:block">
                 <PremiumButton
                   onClick={handleAddToCart}
                   disabled={!product.inStock || cartLoading}
@@ -275,7 +274,6 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
 
           {/* Detailed Sections */}
           <div className="mt-16 grid lg:grid-cols-2 gap-8">
-            {/* Benefits */}
             <PremiumCard variant="elevated">
               <PremiumCardHeader>
                 <h2 className="font-display text-2xl font-bold text-foreground flex items-center gap-2">
@@ -303,7 +301,6 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
               </PremiumCardContent>
             </PremiumCard>
 
-            {/* Ingredients */}
             <PremiumCard variant="elevated">
               <PremiumCardHeader>
                 <h2 className="font-display text-2xl font-bold text-foreground flex items-center gap-2">
@@ -387,11 +384,12 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
                 <Link key={relatedProduct.id} href={`/shop/${relatedProduct.slug}`} className="group">
                   <PremiumCard variant="elevated" hover>
                     <div className="relative aspect-square overflow-hidden bg-gradient-to-br from-muted/50 to-muted/30">
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <span className="text-5xl opacity-50 group-hover:opacity-70 transition-opacity">
-                          {relatedProduct.category === "oil" ? "🌿" : "🌱"}
-                        </span>
-                      </div>
+                      <img
+                        src={relatedProduct.images[0]}
+                        alt={relatedProduct.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        loading="lazy"
+                      />
                     </div>
                     <PremiumCardContent className="pt-4">
                       <h3 className="font-display text-lg font-bold text-foreground mb-1 group-hover:text-primary transition-colors">
@@ -414,6 +412,27 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
           </section>
         </div>
       </section>
+
+      {/* Sticky mobile buy bar */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-card/95 backdrop-blur-lg border-t border-border px-4 py-3">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0">
+            <p className="text-xs text-muted-foreground truncate">{product.name}</p>
+            <p className="font-display text-lg font-bold text-foreground">
+              {formatPrice(product.price * quantity)}
+            </p>
+          </div>
+          <PremiumButton
+            onClick={handleAddToCart}
+            disabled={!product.inStock || cartLoading}
+            size="md"
+            variant="default"
+            className="flex-1"
+          >
+            {addedToCart ? "Added ✓" : "Add to Cart"}
+          </PremiumButton>
+        </div>
+      </div>
     </main>
   );
 }

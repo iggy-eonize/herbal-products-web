@@ -34,7 +34,7 @@ export default function HomePage() {
       {/* Hero Section */}
       <section className="relative section-padding overflow-hidden">
         <div className="container-main">
-          <div className="max-w-4xl mx-auto text-center">
+          <div className="max-w-4xl mx-auto text-center lg:hidden">
             <div className="animate-fade-in mb-6">
               <span className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 text-primary text-sm font-medium border border-primary/20">
                 <span className="relative flex h-2 w-2">
@@ -98,6 +98,102 @@ export default function HomePage() {
                 <div className="text-3xl font-display font-bold text-primary mb-1">Catanduanes</div>
                 <div className="text-sm text-muted-foreground">Sourced</div>
               </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Desktop split hero */}
+        <div className="hidden lg:grid lg:grid-cols-2 lg:gap-12 lg:items-center mt-4">
+          <div>
+            <div className="animate-fade-in mb-6">
+              <span className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 text-primary text-sm font-medium border border-primary/20">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+                </span>
+                Since 2013 • Catanduanes, Philippines
+              </span>
+            </div>
+
+            <h1 className="animate-fade-in animate-delay-100 font-display text-5xl xl:text-6xl 2xl:text-7xl font-bold tracking-tight text-foreground mb-6">
+              Nature's Finest
+              <br />
+              <span className="premium-gradient bg-clip-text text-transparent">
+                Herbal Wellness
+              </span>
+            </h1>
+
+            <p className="animate-fade-in animate-delay-200 text-lg text-muted-foreground mb-10 leading-relaxed max-w-xl">
+              Premium herbal supplements from Happy Farmers Producers Integrated and
+              Livelihood Association. Sustainably grown in Catanduanes, processed by
+              Orominda — pure, potent, and trusted since 2013.
+            </p>
+
+            <div className="animate-fade-in animate-delay-300 flex items-center gap-4">
+              <Link href="/shop">
+                <PremiumButton size="xl" variant="default" startIcon={
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                  </svg>
+                }>
+                  Shop All Products
+                </PremiumButton>
+              </Link>
+              <Link href="/about">
+                <PremiumButton size="xl" variant="outline">
+                  Our Story
+                </PremiumButton>
+              </Link>
+            </div>
+
+            <div className="animate-fade-in animate-delay-400 mt-12 grid grid-cols-4 gap-4 text-center">
+              <div>
+                <div className="text-2xl font-display font-bold text-primary">2013</div>
+                <div className="text-xs text-muted-foreground">Established</div>
+              </div>
+              <div>
+                <div className="text-2xl font-display font-bold text-primary">4+</div>
+                <div className="text-xs text-muted-foreground">Products</div>
+              </div>
+              <div>
+                <div className="text-2xl font-display font-bold text-primary">100%</div>
+                <div className="text-xs text-muted-foreground">Natural</div>
+              </div>
+              <div>
+                <div className="text-2xl font-display font-bold text-primary">FREE</div>
+                <div className="text-xs text-muted-foreground">over ₱2,000</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Product collage */}
+          <div className="animate-fade-in animate-delay-200 relative">
+            <div className="relative aspect-square max-w-md mx-auto rounded-3xl overflow-hidden shadow-2xl">
+              <img
+                src="/images/moringa-1.jpg"
+                alt="Moringa capsules by Orominda"
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div className="absolute -bottom-6 -left-6 w-36 h-36 rounded-2xl overflow-hidden shadow-xl border-4 border-background -rotate-6">
+              <img
+                src="/images/turmeric-1.jpg"
+                alt="Turmeric with black pepper capsules"
+                className="w-full h-full object-cover"
+                loading="lazy"
+              />
+            </div>
+            <div className="absolute -top-4 -right-2 w-32 h-32 rounded-2xl overflow-hidden shadow-xl border-4 border-background rotate-6">
+              <img
+                src="/images/chanca-piedra-1.jpg"
+                alt="Chanca Piedra capsules"
+                className="w-full h-full object-cover"
+                loading="lazy"
+              />
+            </div>
+            <div className="absolute bottom-8 right-4 px-4 py-2.5 rounded-xl bg-card/90 backdrop-blur shadow-lg border border-border">
+              <p className="text-xs font-semibold text-foreground">Free shipping</p>
+              <p className="text-[11px] text-muted-foreground">on orders over ₱2,000</p>
             </div>
           </div>
         </div>

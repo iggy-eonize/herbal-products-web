@@ -8,11 +8,12 @@ interface SupabaseContextType {
   user: any;
   session: any;
   loading: boolean;
+  configured: boolean;
 }
 
 const SupabaseContext = createContext<SupabaseContextType | null>(null);
 
-// Dummy client for build time
+// Dummy client used at build time / when env vars are missing
 function createDummyClient() {
   return {
     auth: {
@@ -31,42 +32,39 @@ function createDummyClient() {
 export function SupabaseProvider({ children }: { children: ReactNode }) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  
-  const [supabase] = useState(() => {
-    if (!supabaseUrl || !supabaseKey) {
-      return createDummyClient();
-    }
-    return createBrowserClient(supabaseUrl, supabaseKey);
-  });
-  
+  const configured = Boolean(supabaseUrl && supabaseKey);
+
+  const [supabase] = useState(() =>
+    configured ? createBrowserClient(supabaseUrl!, supabaseKey!) : createDummyClient()
+  );
   const [user, setUser] = useState<any>(null);
   const [session, setSession] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!supabaseUrl || !supabaseKey) {
+    if (!configured) {
       setLoading(false);
       return;
     }
 
-    // Get initial session
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);
     });
 
-    // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
       setUser(session?.user ?? null);
     });
 
     return () => subscription.unsubscribe();
-  }, [supabase, supabaseUrl, supabaseKey]);
+  }, [supabase, configured]);
 
   return (
-    <SupabaseContext.Provider value={{ supabase, user, session, loading }}>
+    <SupabaseContext.Provider value={{ supabase, user, session, loading, configured }}>
       {children}
     </SupabaseContext.Provider>
   );
