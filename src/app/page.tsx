@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { PremiumButton } from "@/components/ui/premium-button";
 import { PremiumCard, PremiumCardContent } from "@/components/ui/premium-card";
-import { products, getFeaturedProducts } from "@/lib/products";
+import { getFeaturedCatalog } from "@/lib/catalog-server";
 import { formatPrice } from "@/lib/utils";
 import Image from "next/image";
+
+export const dynamic = "force-dynamic";
 
 const benefits = [
   {
@@ -26,8 +28,13 @@ const benefits = [
   },
 ];
 
-export default function HomePage() {
-  const featuredProducts = getFeaturedProducts();
+export default async function HomePage() {
+  const featuredProducts = await getFeaturedCatalog();
+  const heroImages = [
+    featuredProducts[0]?.images[0] || "/images/moringa-1.jpg",
+    featuredProducts[1]?.images[0] || "/images/turmeric-1.jpg",
+    featuredProducts[2]?.images[0] || "/images/chanca-piedra-1.jpg",
+  ];
 
   return (
     <main className="flex-1">
@@ -170,23 +177,23 @@ export default function HomePage() {
           <div className="animate-fade-in animate-delay-200 relative">
             <div className="relative aspect-square max-w-md mx-auto rounded-3xl overflow-hidden shadow-2xl">
               <img
-                src="/images/moringa-1.jpg"
-                alt="Moringa capsules by Orominda"
+                src={heroImages[0]}
+                alt="Featured herbal product"
                 className="w-full h-full object-cover"
               />
             </div>
             <div className="absolute -bottom-6 -left-6 w-36 h-36 rounded-2xl overflow-hidden shadow-xl border-4 border-background -rotate-6">
               <img
-                src="/images/turmeric-1.jpg"
-                alt="Turmeric with black pepper capsules"
+                src={heroImages[1]}
+                alt="Featured herbal product"
                 className="w-full h-full object-cover"
                 loading="lazy"
               />
             </div>
             <div className="absolute -top-4 -right-2 w-32 h-32 rounded-2xl overflow-hidden shadow-xl border-4 border-background rotate-6">
               <img
-                src="/images/chanca-piedra-1.jpg"
-                alt="Chanca Piedra capsules"
+                src={heroImages[2]}
+                alt="Featured herbal product"
                 className="w-full h-full object-cover"
                 loading="lazy"
               />

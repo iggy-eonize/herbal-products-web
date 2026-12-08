@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { PremiumButton } from "@/components/ui/premium-button";
 import { PremiumCard, PremiumCardContent, PremiumCardHeader } from "@/components/ui/premium-card";
-import { products } from "@/lib/products";
 import { type Product } from "@/lib/products";
 import { formatPrice, cn } from "@/lib/utils";
 import { useCart } from "@/lib/supabase/cart-context";
@@ -13,9 +12,10 @@ import { useToast } from "@/components/ui/toast";
 
 interface ProductDetailClientProps {
   product: Product;
+  relatedProducts: Product[];
 }
 
-export default function ProductDetailClient({ product }: ProductDetailClientProps) {
+export default function ProductDetailClient({ product, relatedProducts }: ProductDetailClientProps) {
   const { user, configured } = useSupabase();
   const { addToCart, loading: cartLoading } = useCart();
   const { toast } = useToast();
@@ -58,8 +58,6 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
 
   const incrementQuantity = () => setQuantity((q) => q + 1);
   const decrementQuantity = () => setQuantity((q) => Math.max(product.moq, q - 1));
-
-  const relatedProducts = products.filter((p) => p.id !== product.id && p.inStock).slice(0, 3);
 
   return (
     <main className="flex-1">

@@ -182,6 +182,37 @@ export function getProduct(slug: string): Product | undefined {
   return products.find((p) => p.slug === slug);
 }
 
+/** Map a Supabase `products` row (snake_case) to the UI Product shape. */
+export function mapProductRow(row: any): Product {
+  const images: string[] = Array.isArray(row?.images) ? row.images : [];
+  const benefits: string[] = Array.isArray(row?.benefits) ? row.benefits : [];
+  const ingredients: string[] = Array.isArray(row?.ingredients) ? row.ingredients : [];
+  return {
+    id: row?.id ?? "",
+    slug: row?.slug ?? "",
+    name: row?.name ?? "",
+    scientificName: row?.scientific_name ?? "",
+    subtitle: row?.subtitle ?? undefined,
+    description: row?.description ?? "",
+    shortDescription: row?.short_description ?? "",
+    category: row?.category === "oil" ? "oil" : "capsule",
+    price: row?.price ?? 0,
+    originalPrice: row?.original_price ?? undefined,
+    unit: row?.unit ?? "pc",
+    count: row?.count ?? "",
+    dosage: row?.dosage ?? "",
+    benefits,
+    ingredients,
+    images,
+    thumbnail: row?.thumbnail || images[0] || "",
+    inStock: row?.in_stock ?? false,
+    lowStock: row?.low_stock ?? false,
+    featured: row?.featured ?? false,
+    isQuoteOnly: row?.is_quote_only ?? false,
+    moq: row?.moq ?? 1,
+  };
+}
+
 export function getFeaturedProducts(): Product[] {
   return products.filter((p) => p.featured && p.inStock);
 }

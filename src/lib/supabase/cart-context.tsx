@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from "react";
 import { useSupabase } from "./provider";
-import { Product } from "@/lib/products";
+import { Product, mapProductRow } from "@/lib/products";
 
 interface CartItem {
   product: Product;
@@ -49,10 +49,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
       if (error) throw error;
 
-      const cartItems: CartItem[] = (data || []).map((item: any) => ({
-        product: item.products as Product,
-        quantity: item.quantity,
-      }));
+      const cartItems: CartItem[] = (data || [])
+        .filter((item: any) => item.products)
+        .map((item: any) => ({
+          product: mapProductRow(item.products),
+          quantity: item.quantity,
+        }));
       setItems(cartItems);
     } catch (error) {
       console.error("Error fetching cart:", error);

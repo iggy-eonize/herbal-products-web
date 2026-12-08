@@ -1,12 +1,9 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
-import Image from "next/image";
-import Link from "next/link";
-import { PremiumButton } from "@/components/ui/premium-button";
-import { PremiumCard, PremiumCardContent, PremiumCardHeader } from "@/components/ui/premium-card";
-import { products, getProduct, type Product } from "@/lib/products";
-import { formatPrice, cn } from "@/lib/utils";
+import { getCatalog, getCatalogProduct } from "@/lib/catalog-server";
 import ProductDetailClient from "./ProductDetailClient";
+
+export const dynamic = "force-dynamic";
 
 interface ProductDetailPageProps {
   params: Promise<{ slug: string }>;
@@ -14,7 +11,7 @@ interface ProductDetailPageProps {
 
 export async function generateMetadata({ params }: ProductDetailPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const product = getProduct(slug);
+  const product = await getCatalogProduct(slug);
   if (!product) return { title: "Product Not Found" };
 
   return {
@@ -23,16 +20,20 @@ export async function generateMetadata({ params }: ProductDetailPageProps): Prom
     openGraph: {
       title: `${product.name} | Orominda Herbal Wellness`,
       description: product.shortDescription,
-      images: [product.thumbnail],
+      images: product.thumbnail ? [product.thumbnail] : undefined,
     },
   };
 }
 
 export default async function ProductDetailPage({ params }: ProductDetailPageProps) {
   const { slug } = await params;
-  const product = getProduct(slug);
-
+  const product = await getCatalogProduct(slug);
   if (!product) notFound();
 
-  return <ProductDetailClient product={product} />;
+  const all = await getCatalog();
+  const relatedProducts = all
+    .filter((p) => p.id !== product.id && p.inStock)
+    .slice(0, 3);
+
+  return <ProductDetailClient product={product} relatedProducts={relatedProducts} />;
 }
