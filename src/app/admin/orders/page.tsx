@@ -1,101 +1,102 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { PremiumCard, PremiumCardContent, PremiumCardHeader } from "@/components/ui/premium-card";
-import { formatPrice } from "@/lib/utils";
 import { PremiumButton } from "@/components/ui/premium-button";
-
-interface Order {
-  reference: string;
-  paymentReference: string;
-  items: Array<{
-    productName: string;
-    quantity: number;
-    totalPrice: number;
-  }>;
-  shipping: {
-    fullName: string;
-    phone: string;
-    email: string;
-    address: string;
-    city: string;
-    province: string;
-    zipCode: string;
-    notes: string;
-  };
-  courier: { name: string; fee: number };
-  paymentMethod: string;
-  subtotal: number;
-  shippingFee: number;
-  total: number;
-  status: string;
-  createdAt: string;
-}
-
-const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
-  pending_payment: { label: "Pending Payment", color: "text-yellow-700", bg: "bg-yellow-100" },
-  confirmed: { label: "Confirmed", color: "text-blue-700", bg: "bg-blue-100" },
-  processing: { label: "Processing", color: "text-purple-700", bg: "bg-purple-100" },
-  shipped: { label: "Shipped", color: "text-indigo-700", bg: "bg-indigo-100" },
-  delivered: { label: "Delivered", color: "text-green-700", bg: "bg-green-100" },
-  cancelled: { label: "Cancelled", color: "text-red-700", bg: "bg-red-100" },
-};
-
-const STATUS_OPTIONS = [
-  { value: "pending_payment", label: "Pending Payment" },
-  { value: "confirmed", label: "Confirmed" },
-  { value: "processing", label: "Processing" },
-  { value: "shipped", label: "Shipped" },
-  { value: "delivered", label: "Delivered" },
-  { value: "cancelled", label: "Cancelled" },
-];
+import { useSupabase } from "@/lib/supabase/provider";
+import { useToast } from "@/components/ui/toast";
+import {
+  fetchAdminOrders,
+  setOrderStatus,
+  STATUS_CONFIG,
+  STATUS_OPTIONS,
+  PAYMENT_STATUS_CONFIG,
+  type AdminOrder,
+  type OrderStatus,
+} from "@/lib/admin-orders";
+import { formatPrice } from "@/lib/utils";
 
 export default function AdminOrdersPage() {
-  const [orders, setOrders] = useState<Order[]>([]);
+  const { supabase, user, loading: authLoading, configured } = useSupabase();
+  const { toast } = useToast();
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editStatus, setEditStatus] = useState<string>("");
+  const [editStatus, setEditStatus] = useState<OrderStatus>("pending_payment");
+  const [savingId, setSavingId] = useState<string | null>(null);
 
   useEffect(() => {
-    const saved = localStorage.getItem("orominda-orders");
-    if (saved) {
-      setOrders(JSON.parse(saved).sort((a: Order, b: Order) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+    if (authLoading) return;
+    if (!user || !configured) {
+      setLoading(false);
+      return;
     }
-  }, []);
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      const rows = await fetchAdminOrders(supabase);
+      if (!cancelled) {
+        setOrders(rows);
+        setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase, user, authLoading, configured]);
 
-  const filteredOrders = orders.filter((order) => {
-    const matchesSearch =
-      order.reference.toLowerCase().includes(search.toLowerCase()) ||
-      order.shipping.fullName.toLowerCase().includes(search.toLowerCase()) ||
-      order.paymentReference.toLowerCase().includes(search.toLowerCase());
-    const matchesStatus = statusFilter === "all" || order.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return orders.filter((o) => {
+      const matchesSearch =
+        q === "" ||
+        o.reference.toLowerCase().includes(q) ||
+        o.paymentReference.toLowerCase().includes(q) ||
+        o.customerName.toLowerCase().includes(q) ||
+        o.customerPhone.toLowerCase().includes(q) ||
+        o.customerEmail.toLowerCase().includes(q);
+      const matchesStatus = statusFilter === "all" || o.status === statusFilter;
+      return matchesSearch && matchesStatus;
+    });
+  }, [orders, search, statusFilter]);
 
-  const handleStatusChange = (reference: string, newStatus: string) => {
-    setOrders((prev) =>
-      prev.map((o) => (o.reference === reference ? { ...o, status: newStatus } : o))
-    );
-    // Persist to localStorage
-    const updated = orders.map((o) => (o.reference === reference ? { ...o, status: newStatus } : o));
-    localStorage.setItem("orominda-orders", JSON.stringify(updated));
+  const handleStatusSave = async (order: AdminOrder) => {
+    if (!user) return;
+    setSavingId(order.id);
+    const updated = await setOrderStatus(supabase, order.reference, editStatus);
+    setSavingId(null);
+    if (updated) {
+      setOrders((prev) => prev.map((o) => (o.id === order.id ? updated : o)));
+      toast({ title: "Order updated", description: `${order.reference} → ${STATUS_CONFIG[updated.status].label}` });
+    } else {
+      toast({
+        title: "Could not update order",
+        description: "Your account may not have admin access (profiles.is_admin).",
+        variant: "error",
+      });
+    }
     setEditingId(null);
   };
 
-  const startEdit = (order: Order) => {
-    setEditingId(order.reference);
-    setEditStatus(order.status);
-  };
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
-      {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-bold text-foreground">Orders</h1>
-          <p className="text-muted-foreground mt-1">Manage customer orders and fulfillment</p>
+          <p className="text-muted-foreground mt-1">
+            {orders.length} order{orders.length !== 1 ? "s" : ""} in Supabase
+          </p>
         </div>
       </div>
 
@@ -111,7 +112,7 @@ export default function AdminOrdersPage() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search orders..."
+                placeholder="Search by reference, customer, phone..."
                 className="w-full pl-10 pr-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent"
               />
             </div>
@@ -122,25 +123,33 @@ export default function AdminOrdersPage() {
             >
               <option value="all">All Statuses</option>
               {STATUS_OPTIONS.map((s) => (
-                <option key={s.value} value={s.value}>{s.label}</option>
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
               ))}
             </select>
           </div>
         </PremiumCardContent>
       </PremiumCard>
 
-      {/* Orders Table */}
+      {/* Orders */}
       <PremiumCard variant="elevated">
         <PremiumCardContent className="pt-0">
-          {filteredOrders.length === 0 ? (
+          {filtered.length === 0 ? (
             <div className="text-center py-16">
               <svg className="w-16 h-16 mx-auto text-muted-foreground/50 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
               </svg>
-              <p className="text-muted-foreground text-lg">No orders found</p>
-              <p className="text-sm text-muted-foreground mt-1">
-                {search || statusFilter !== "all" ? "Try adjusting your filters" : "Orders will appear here when customers make purchases"}
+              <p className="text-muted-foreground text-lg">
+                {orders.length === 0 ? "No orders yet" : "No orders match your filters"}
               </p>
+              {orders.length === 0 && (
+                <p className="text-sm text-muted-foreground mt-2">
+                  New checkouts appear here instantly. If you placed test orders but see
+                  nothing, your account needs admin access
+                  (<code className="text-foreground">profiles.is_admin = true</code>).
+                </p>
+              )}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -158,12 +167,13 @@ export default function AdminOrdersPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {filteredOrders.map((order) => {
-                    const statusConfig = STATUS_CONFIG[order.status] || STATUS_CONFIG.pending_payment;
-                    const isEditing = editingId === order.reference;
+                  {filtered.map((order) => {
+                    const sc = STATUS_CONFIG[order.status] ?? STATUS_CONFIG.pending_payment;
+                    const pc = PAYMENT_STATUS_CONFIG[order.paymentStatus] ?? PAYMENT_STATUS_CONFIG.pending;
+                    const isEditing = editingId === order.id;
 
                     return (
-                      <tr key={order.reference} className="hover:bg-muted/50">
+                      <tr key={order.id} className="hover:bg-muted/50">
                         <td className="py-4 px-4">
                           <Link href={`/admin/orders/${order.reference}`} className="font-mono font-medium text-foreground hover:text-primary">
                             {order.reference}
@@ -171,35 +181,41 @@ export default function AdminOrdersPage() {
                           <p className="text-xs text-muted-foreground">{order.paymentReference}</p>
                         </td>
                         <td className="py-4 px-4">
-                          <Link href={`/admin/orders/${order.reference}`} className="font-medium text-foreground hover:text-primary">
-                            {order.shipping.fullName}
-                          </Link>
-                          <p className="text-sm text-muted-foreground">{order.shipping.phone}</p>
-                          <p className="text-xs text-muted-foreground">{order.shipping.city}, {order.shipping.province}</p>
+                          <p className="font-medium text-foreground">{order.customerName}</p>
+                          <p className="text-sm text-muted-foreground">{order.customerPhone}</p>
                         </td>
                         <td className="py-4 px-4">
-                          <p className="text-sm text-foreground">{order.items.length} item{order.items.length !== 1 ? "s" : ""}</p>
-                          <p className="text-xs text-muted-foreground max-w-xs truncate">{order.items.map(i => `${i.productName} (${i.quantity})`).join(", ")}</p>
+                          <p className="text-sm text-foreground">
+                            {order.items.length} item{order.items.length !== 1 ? "s" : ""}
+                          </p>
+                          <p className="text-xs text-muted-foreground max-w-xs truncate">
+                            {order.items.map((i) => `${i.productName} (${i.quantity})`).join(", ")}
+                          </p>
                         </td>
                         <td className="py-4 px-4">
-                          <span className="capitalize text-sm">{order.paymentMethod.replace("_", " ")}</span>
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${pc.bg} ${pc.color}`}>
+                            {pc.label}
+                          </span>
+                          <p className="text-xs text-muted-foreground mt-1 capitalize">
+                            {order.paymentMethod.replace("_", " ")}
+                          </p>
                         </td>
-                        <td className="py-4 px-4 font-medium text-foreground">
-                          {formatPrice(order.total)}
-                        </td>
+                        <td className="py-4 px-4 font-medium text-foreground">{formatPrice(order.total)}</td>
                         <td className="py-4 px-4">
                           {isEditing ? (
                             <div className="flex items-center gap-2">
                               <select
                                 value={editStatus}
-                                onChange={(e) => setEditStatus(e.target.value)}
+                                onChange={(e) => setEditStatus(e.target.value as OrderStatus)}
                                 className="px-2 py-1 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                               >
                                 {STATUS_OPTIONS.map((s) => (
-                                  <option key={s.value} value={s.value}>{s.label}</option>
+                                  <option key={s.value} value={s.value}>
+                                    {s.label}
+                                  </option>
                                 ))}
                               </select>
-                              <PremiumButton size="sm" variant="default" onClick={() => handleStatusChange(order.reference, editStatus)}>
+                              <PremiumButton size="sm" variant="default" loading={savingId === order.id} onClick={() => handleStatusSave(order)}>
                                 Save
                               </PremiumButton>
                               <button
@@ -214,11 +230,14 @@ export default function AdminOrdersPage() {
                             </div>
                           ) : (
                             <>
-                              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusConfig.bg} ${statusConfig.color}`}>
-                                {statusConfig.label}
+                              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${sc.bg} ${sc.color}`}>
+                                {sc.label}
                               </span>
                               <button
-                                onClick={() => startEdit(order)}
+                                onClick={() => {
+                                  setEditingId(order.id);
+                                  setEditStatus(order.status);
+                                }}
                                 className="ml-2 text-xs text-primary hover:underline"
                               >
                                 Change
@@ -230,10 +249,7 @@ export default function AdminOrdersPage() {
                           {new Date(order.createdAt).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" })}
                         </td>
                         <td className="py-4 px-4">
-                          <Link
-                            href={`/admin/orders/${order.reference}`}
-                            className="text-sm text-primary hover:underline font-medium"
-                          >
+                          <Link href={`/admin/orders/${order.reference}`} className="text-sm text-primary hover:underline font-medium">
                             View Details
                           </Link>
                         </td>

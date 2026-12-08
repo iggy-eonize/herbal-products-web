@@ -5,85 +5,63 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { PremiumCard, PremiumCardContent, PremiumCardHeader } from "@/components/ui/premium-card";
 import { PremiumButton } from "@/components/ui/premium-button";
+import { useSupabase } from "@/lib/supabase/provider";
+import { useToast } from "@/components/ui/toast";
+import {
+  fetchAdminOrderByReference,
+  setOrderStatus,
+  STATUS_CONFIG,
+  STATUS_OPTIONS,
+  PAYMENT_STATUS_CONFIG,
+  type AdminOrder,
+  type OrderStatus,
+} from "@/lib/admin-orders";
 import { formatPrice } from "@/lib/utils";
-
-interface Order {
-  reference: string;
-  paymentReference: string;
-  items: Array<{
-    productId: string;
-    productName: string;
-    quantity: number;
-    unitPrice: number;
-    totalPrice: number;
-  }>;
-  shipping: {
-    fullName: string;
-    phone: string;
-    email: string;
-    address: string;
-    city: string;
-    province: string;
-    zipCode: string;
-    notes: string;
-  };
-  courier: { name: string; fee: number };
-  paymentMethod: string;
-  subtotal: number;
-  shippingFee: number;
-  total: number;
-  status: string;
-  createdAt: string;
-}
-
-const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
-  pending_payment: { label: "Pending Payment", color: "text-yellow-700", bg: "bg-yellow-100" },
-  confirmed: { label: "Confirmed", color: "text-blue-700", bg: "bg-blue-100" },
-  processing: { label: "Processing", color: "text-purple-700", bg: "bg-purple-100" },
-  shipped: { label: "Shipped", color: "text-indigo-700", bg: "bg-indigo-100" },
-  delivered: { label: "Delivered", color: "text-green-700", bg: "bg-green-100" },
-  cancelled: { label: "Cancelled", color: "text-red-700", bg: "bg-red-100" },
-};
-
-const STATUS_OPTIONS = [
-  { value: "pending_payment", label: "Pending Payment" },
-  { value: "confirmed", label: "Confirmed" },
-  { value: "processing", label: "Processing" },
-  { value: "shipped", label: "Shipped" },
-  { value: "delivered", label: "Delivered" },
-  { value: "cancelled", label: "Cancelled" },
-];
 
 export default function AdminOrderDetailPage() {
   const params = useParams();
-  const orderId = params.id as string;
-  const [order, setOrder] = useState<Order | null>(null);
+  const reference = params.id as string;
+  const { supabase, user, loading: authLoading, configured } = useSupabase();
+  const { toast } = useToast();
+  const [order, setOrder] = useState<AdminOrder | null>(null);
   const [loading, setLoading] = useState(true);
-  const [updating, setUpdating] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem("orominda-orders");
-    if (saved) {
-      const orders = JSON.parse(saved);
-      const found = orders.find((o: Order) => o.reference === orderId);
-      setOrder(found || null);
+    if (authLoading) return;
+    if (!user || !configured) {
+      setLoading(false);
+      return;
     }
-    setLoading(false);
-  }, [orderId]);
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      const row = await fetchAdminOrderByReference(supabase, reference);
+      if (!cancelled) {
+        setOrder(row);
+        setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase, user, authLoading, configured, reference]);
 
-  const handleStatusChange = async (newStatus: string) => {
-    if (!order) return;
-    setUpdating(true);
-    const updated = { ...order, status: newStatus };
-    setOrder(updated);
-
-    const saved = localStorage.getItem("orominda-orders");
-    if (saved) {
-      const orders = JSON.parse(saved);
-      const updatedOrders = orders.map((o: Order) => (o.reference === orderId ? updated : o));
-      localStorage.setItem("orominda-orders", JSON.stringify(updatedOrders));
+  const handleStatusChange = async (next: OrderStatus) => {
+    if (!order || !user) return;
+    setSaving(true);
+    const updated = await setOrderStatus(supabase, order.reference, next);
+    setSaving(false);
+    if (updated) {
+      setOrder(updated);
+      toast({ title: "Status updated", description: `${updated.reference} → ${STATUS_CONFIG[updated.status].label}` });
+    } else {
+      toast({
+        title: "Could not update status",
+        description: "Your account may not have admin access (profiles.is_admin).",
+        variant: "error",
+      });
     }
-    setUpdating(false);
   };
 
   if (loading) {
@@ -98,6 +76,10 @@ export default function AdminOrderDetailPage() {
     return (
       <div className="text-center py-16">
         <h1 className="font-display text-2xl font-bold text-foreground mb-2">Order Not Found</h1>
+        <p className="text-muted-foreground mb-6">
+          <span className="font-mono">{reference}</span> either doesn't exist or your
+          account doesn't have admin access.
+        </p>
         <Link href="/admin/orders">
           <PremiumButton variant="outline">Back to Orders</PremiumButton>
         </Link>
@@ -105,7 +87,8 @@ export default function AdminOrderDetailPage() {
     );
   }
 
-  const statusConfig = STATUS_CONFIG[order.status] || STATUS_CONFIG.pending_payment;
+  const sc = STATUS_CONFIG[order.status] ?? STATUS_CONFIG.pending_payment;
+  const pc = PAYMENT_STATUS_CONFIG[order.paymentStatus] ?? PAYMENT_STATUS_CONFIG.pending;
 
   return (
     <div className="space-y-8">
@@ -123,26 +106,28 @@ export default function AdminOrderDetailPage() {
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${statusConfig.bg} ${statusConfig.color}`}>
-            {statusConfig.label}
+          <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${sc.bg} ${sc.color}`}>
+            {sc.label}
           </span>
           <select
             value={order.status}
-            onChange={(e) => handleStatusChange(e.target.value)}
-            disabled={updating}
-            className="px-3 py-2 border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            onChange={(e) => handleStatusChange(e.target.value as OrderStatus)}
+            disabled={saving}
+            className="px-3 py-2 border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+            aria-label="Change order status"
           >
             {STATUS_OPTIONS.map((s) => (
-              <option key={s.value} value={s.value}>{s.label}</option>
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
             ))}
           </select>
         </div>
       </div>
 
       <div className="grid lg:grid-cols-3 gap-8">
-        {/* Left Column - Order Items & Summary */}
+        {/* Left column */}
         <div className="lg:col-span-2 space-y-6">
-          {/* Order Items */}
           <PremiumCard variant="elevated">
             <PremiumCardHeader>
               <h2 className="font-display text-xl font-bold text-foreground">Order Items</h2>
@@ -156,7 +141,9 @@ export default function AdminOrderDetailPage() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-foreground">{item.productName}</p>
-                      <p className="text-sm text-muted-foreground">Qty: {item.quantity} × {formatPrice(item.unitPrice)}</p>
+                      <p className="text-sm text-muted-foreground">
+                        Qty: {item.quantity} × {formatPrice(item.unitPrice)}
+                      </p>
                     </div>
                     <p className="font-bold text-foreground self-center">{formatPrice(item.totalPrice)}</p>
                   </div>
@@ -165,7 +152,6 @@ export default function AdminOrderDetailPage() {
             </PremiumCardContent>
           </PremiumCard>
 
-          {/* Payment Info */}
           <PremiumCard variant="elevated">
             <PremiumCardHeader>
               <h2 className="font-display text-xl font-bold text-foreground">Payment Information</h2>
@@ -174,7 +160,9 @@ export default function AdminOrderDetailPage() {
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <p className="text-sm text-muted-foreground">Payment Method</p>
-                  <p className="font-medium text-foreground capitalize">{order.paymentMethod.replace("_", " ")}</p>
+                  <p className="font-medium text-foreground capitalize">
+                    {order.paymentMethod.replace("_", " ")}
+                  </p>
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">Payment Reference</p>
@@ -182,23 +170,30 @@ export default function AdminOrderDetailPage() {
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">Payment Status</p>
-                  <p className="font-medium text-foreground">
-                    {order.status === "pending_payment" ? "Pending" : "Completed"}
-                  </p>
+                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${pc.bg} ${pc.color}`}>
+                    {pc.label}
+                  </span>
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">Order Date</p>
                   <p className="font-medium text-foreground">
-                    {new Date(order.createdAt).toLocaleDateString("en-PH", { month: "long", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                    {new Date(order.createdAt).toLocaleDateString("en-PH", {
+                      month: "long",
+                      day: "numeric",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
                   </p>
                 </div>
               </div>
 
-              {order.paymentMethod === "bank_transfer" && (
+              {order.paymentMethod === "bank_transfer" && order.paymentStatus === "pending" && (
                 <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl">
-                  <h4 className="font-medium text-blue-800 mb-2">Bank Transfer Details</h4>
+                  <h4 className="font-medium text-blue-800 mb-1">Action needed</h4>
                   <p className="text-sm text-blue-700">
-                    Customer should have uploaded proof of transfer. Verify payment before updating status to Confirmed.
+                    Verify the customer's bank transfer proof, then set the status to
+                    Confirmed once payment is received.
                   </p>
                 </div>
               )}
@@ -206,32 +201,44 @@ export default function AdminOrderDetailPage() {
           </PremiumCard>
         </div>
 
-        {/* Right Column - Shipping & Summary */}
+        {/* Right column */}
         <div className="space-y-6">
-          {/* Shipping Address */}
+          <PremiumCard variant="elevated">
+            <PremiumCardHeader>
+              <h2 className="font-display text-xl font-bold text-foreground">Customer</h2>
+            </PremiumCardHeader>
+            <PremiumCardContent className="pt-0">
+              <div className="space-y-3">
+                <p className="font-medium text-foreground text-lg">{order.customerName}</p>
+                <p className="text-muted-foreground">{order.customerPhone}</p>
+                <p className="text-muted-foreground break-all">{order.customerEmail}</p>
+              </div>
+            </PremiumCardContent>
+          </PremiumCard>
+
           <PremiumCard variant="elevated">
             <PremiumCardHeader>
               <h2 className="font-display text-xl font-bold text-foreground">Shipping Address</h2>
             </PremiumCardHeader>
             <PremiumCardContent className="pt-0">
               <div className="space-y-3">
-                <p className="font-medium text-foreground text-lg">{order.shipping.fullName}</p>
-                <p className="text-muted-foreground">{order.shipping.phone}</p>
-                <p className="text-muted-foreground">{order.shipping.email}</p>
                 <div className="whitespace-pre-line text-muted-foreground">
-                  {order.shipping.address}
-                  {order.shipping.city}, {order.shipping.province} {order.shipping.zipCode}
+                  {order.shippingAddress.address}
+                  {order.shippingAddress.city && `, ${order.shippingAddress.city}`}
+                  {order.shippingAddress.province && `, ${order.shippingAddress.province}`}
+                  {order.shippingAddress.zipCode ? ` ${order.shippingAddress.zipCode}` : ""}
                 </div>
-                {order.shipping.notes && (
+                {order.shippingAddress.notes && (
                   <div className="pt-3 border-t border-border">
-                    <p className="text-sm text-muted-foreground"><strong>Notes:</strong> {order.shipping.notes}</p>
+                    <p className="text-sm text-muted-foreground">
+                      <strong className="text-foreground">Notes:</strong> {order.shippingAddress.notes}
+                    </p>
                   </div>
                 )}
               </div>
             </PremiumCardContent>
           </PremiumCard>
 
-          {/* Courier Info */}
           <PremiumCard variant="elevated">
             <PremiumCardHeader>
               <h2 className="font-display text-xl font-bold text-foreground">Delivery</h2>
@@ -243,12 +250,13 @@ export default function AdminOrderDetailPage() {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Shipping Fee</p>
-                <p className="font-medium text-foreground">{order.courier.fee === 0 ? "FREE" : formatPrice(order.courier.fee)}</p>
+                <p className="font-medium text-foreground">
+                  {order.courier.fee === 0 ? "FREE" : formatPrice(order.courier.fee)}
+                </p>
               </div>
             </PremiumCardContent>
           </PremiumCard>
 
-          {/* Order Summary */}
           <PremiumCard variant="elevated">
             <PremiumCardHeader>
               <h2 className="font-display text-xl font-bold text-foreground">Order Summary</h2>

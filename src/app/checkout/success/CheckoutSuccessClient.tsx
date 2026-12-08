@@ -5,22 +5,42 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { PremiumButton } from "@/components/ui/premium-button";
 import { formatPrice } from "@/lib/utils";
+import { useSupabase } from "@/lib/supabase/provider";
+import { fetchAdminOrderByReference, type AdminOrder } from "@/lib/admin-orders";
 
 export default function CheckoutSuccessClient() {
   const searchParams = useSearchParams();
   const orderRef = searchParams.get("ref");
-  const [order, setOrder] = useState<any>(null);
+  const { supabase, user, loading: authLoading, configured } = useSupabase();
+  const [order, setOrder] = useState<AdminOrder | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (orderRef) {
-      const saved = localStorage.getItem("orominda-orders");
-      if (saved) {
-        const orders = JSON.parse(saved);
-        const found = orders.find((o: any) => o.reference === orderRef);
-        setOrder(found);
-      }
+    if (authLoading) return;
+    if (!orderRef || !user || !configured) {
+      setLoading(false);
+      return;
     }
-  }, [orderRef]);
+    let cancelled = false;
+    (async () => {
+      const row = await fetchAdminOrderByReference(supabase, orderRef);
+      if (!cancelled) {
+        setOrder(row);
+        setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase, user, authLoading, configured, orderRef]);
+
+  if (loading) {
+    return (
+      <main className="flex-1 flex items-center justify-center px-4 py-16">
+        <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+      </main>
+    );
+  }
 
   return (
     <main className="flex-1 flex items-center justify-center px-4 py-16">
@@ -31,9 +51,7 @@ export default function CheckoutSuccessClient() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
             </svg>
           </div>
-          <h1 className="font-display text-4xl font-bold text-foreground mb-4">
-            Order Confirmed!
-          </h1>
+          <h1 className="font-display text-4xl font-bold text-foreground mb-4">Order Confirmed!</h1>
           <p className="text-lg text-muted-foreground">
             Thank you for your order. We'll process it right away.
           </p>
@@ -43,24 +61,26 @@ export default function CheckoutSuccessClient() {
           <div className="bg-card border border-border rounded-2xl p-6 mb-8 text-left">
             <h2 className="font-display text-xl font-bold text-foreground mb-4">Order Details</h2>
             <div className="space-y-3">
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-4">
                 <span className="text-muted-foreground">Order Reference</span>
                 <span className="font-mono font-bold text-foreground">{order.reference}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-4">
                 <span className="text-muted-foreground">Payment Reference</span>
                 <span className="font-mono font-bold text-foreground">{order.paymentReference}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-4">
                 <span className="text-muted-foreground">Payment Method</span>
-                <span className="font-medium text-foreground capitalize">{order.paymentMethod.replace("_", " ")}</span>
+                <span className="font-medium text-foreground capitalize">
+                  {order.paymentMethod.replace("_", " ")}
+                </span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-4">
                 <span className="text-muted-foreground">Delivery</span>
-                <span className="font-medium text-foreground">{order.courier?.name}</span>
+                <span className="font-medium text-foreground">{order.courier.name}</span>
               </div>
               <div className="border-t border-border pt-3 flex justify-between text-lg font-bold">
-                <span>Total Paid</span>
+                <span>Total</span>
                 <span>{formatPrice(order.total)}</span>
               </div>
             </div>
@@ -90,13 +110,8 @@ export default function CheckoutSuccessClient() {
         )}
 
         <div className="space-y-4">
-          <Link href="/account/orders">
-            <PremiumButton size="lg" variant="default" className="w-full">
-              View My Orders
-            </PremiumButton>
-          </Link>
           <Link href="/shop">
-            <PremiumButton size="lg" variant="outline" className="w-full">
+            <PremiumButton size="lg" variant="default" className="w-full">
               Continue Shopping
             </PremiumButton>
           </Link>
