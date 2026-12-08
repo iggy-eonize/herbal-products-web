@@ -2,39 +2,51 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Design tokens — bare OKLCH components so Tailwind can inject alpha:
+   bg-card/80 → oklch(var(--card) / 0.8) */
 :root {
-  --background: oklch(0.99 0.01 120);
-  --foreground: oklch(0.15 0.02 160);
-  --muted: oklch(0.92 0.02 120);
-  --muted-foreground: oklch(0.45 0.02 160);
-  --primary: oklch(0.45 0.18 155);
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.88 0.03 100);
-  --secondary-foreground: oklch(0.25 0.02 160);
-  --accent: oklch(0.85 0.08 90);
-  --accent-foreground: oklch(0.25 0.02 160);
-  --destructive: oklch(0.55 0.22 25);
-  --card: oklch(1 0 0);
-  --border: oklch(0.85 0.02 120);
-  --ring: oklch(0.45 0.18 155);
+  --background: 0.99 0.01 120;
+  --foreground: 0.15 0.02 160;
+  --card: 1 0 0;
+  --card-foreground: 0.15 0.02 160;
+  --popover: 1 0 0;
+  --popover-foreground: 0.15 0.02 160;
+  --primary: 0.45 0.18 155;
+  --primary-foreground: 0.99 0.01 120;
+  --secondary: 0.88 0.03 100;
+  --secondary-foreground: 0.25 0.02 160;
+  --muted: 0.92 0.02 120;
+  --muted-foreground: 0.45 0.02 160;
+  --accent: 0.85 0.08 90;
+  --accent-foreground: 0.25 0.02 160;
+  --destructive: 0.55 0.22 25;
+  --destructive-foreground: 0.99 0.01 120;
+  --border: 0.85 0.02 120;
+  --input: 0.85 0.02 120;
+  --ring: 0.45 0.18 155;
   --radius: 0.75rem;
 }
 
 .dark {
-  --background: oklch(0.12 0.02 160);
-  --foreground: oklch(0.95 0.01 120);
-  --muted: oklch(0.2 0.02 160);
-  --muted-foreground: oklch(0.6 0.02 160);
-  --primary: oklch(0.55 0.18 155);
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.25 0.02 160);
-  --secondary-foreground: oklch(0.9 0.01 120);
-  --accent: oklch(0.3 0.08 90);
-  --accent-foreground: oklch(0.95 0.01 120);
-  --destructive: oklch(0.6 0.22 25);
-  --card: oklch(0.15 0.02 160);
-  --border: oklch(0.25 0.02 160);
-  --ring: oklch(0.55 0.18 155);
+  --background: 0.12 0.02 160;
+  --foreground: 0.95 0.01 120;
+  --card: 0.15 0.02 160;
+  --card-foreground: 0.95 0.01 120;
+  --popover: 0.15 0.02 160;
+  --popover-foreground: 0.95 0.01 120;
+  --primary: 0.55 0.18 155;
+  --primary-foreground: 1 0 0;
+  --secondary: 0.25 0.02 160;
+  --secondary-foreground: 0.9 0.01 120;
+  --muted: 0.2 0.02 160;
+  --muted-foreground: 0.6 0.02 160;
+  --accent: 0.3 0.08 90;
+  --accent-foreground: 0.95 0.01 120;
+  --destructive: 0.6 0.22 25;
+  --destructive-foreground: 0.95 0.01 120;
+  --border: 0.25 0.02 160;
+  --input: 0.25 0.02 160;
+  --ring: 0.55 0.18 155;
 }
 
 @layer base {
@@ -47,6 +59,7 @@
   }
   html {
     scroll-behavior: smooth;
+    scroll-padding-top: 5rem; /* keep anchored sections clear of the sticky header */
   }
 }
 
@@ -54,29 +67,23 @@
   .text-balance {
     text-wrap: balance;
   }
-  .animate-delay-100 {
-    animation-delay: 100ms;
-  }
-  .animate-delay-200 {
-    animation-delay: 200ms;
-  }
-  .animate-delay-300 {
-    animation-delay: 300ms;
-  }
-  .animate-delay-400 {
-    animation-delay: 400ms;
-  }
+  .animate-delay-100 { animation-delay: 100ms; }
+  .animate-delay-200 { animation-delay: 200ms; }
+  .animate-delay-300 { animation-delay: 300ms; }
+  .animate-delay-400 { animation-delay: 400ms; }
 }
 
 @layer components {
   .premium-gradient {
-    background: linear-gradient(135deg, 
-      oklch(0.45 0.18 155) 0%, 
-      oklch(0.5 0.15 130) 50%, 
-      oklch(0.55 0.12 95) 100%);
+    background: linear-gradient(
+      135deg,
+      oklch(0.45 0.18 155) 0%,
+      oklch(0.5 0.15 130) 50%,
+      oklch(0.55 0.12 95) 100%
+    );
   }
   .glass-card {
-    @apply bg-white/80 backdrop-blur-lg border border-white/20 shadow-xl;
+    @apply bg-white/70 backdrop-blur-lg border border-white/20 shadow-xl;
   }
   .section-padding {
     @apply px-4 sm:px-6 lg:px-8 py-16 sm:py-24 lg:py-32;
@@ -84,6 +91,21 @@
   .container-main {
     @apply max-w-7xl mx-auto;
   }
+}
+
+/* UX polish */
+::selection {
+  background-color: oklch(0.45 0.18 155 / 0.25);
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid oklch(0.45 0.18 155);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -96,22 +118,18 @@
   }
 }
 
-/* UX enhancements */
-html {
-  scroll-padding-top: 5rem; /* keep anchored sections clear of the sticky header */
+/* Premium scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
 }
-
-::selection {
-  background-color: oklch(0.45 0.18 155 / 0.25);
+::-webkit-scrollbar-track {
+  background: transparent;
 }
-
-/* Consistent visible focus for keyboard users */
-a:focus-visible,
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid oklch(0.45 0.18 155);
-  outline-offset: 2px;
-  border-radius: 0.5rem;
+::-webkit-scrollbar-thumb {
+  background-color: oklch(0.45 0.02 160 / 0.35);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: oklch(0.45 0.18 155 / 0.5);
 }

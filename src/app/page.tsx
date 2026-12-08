@@ -269,7 +269,7 @@ export default async function HomePage() {
                     </p>
 
                     {product.subtitle && (
-                      <p className="text-sm font-medium text-accent-foreground text-accent mb-3">
+                      <p className="text-sm font-medium text-accent mb-3">
                         {product.subtitle}
                       </p>
                     )}
