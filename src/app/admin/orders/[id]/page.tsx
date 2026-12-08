@@ -55,6 +55,21 @@ export default function AdminOrderDetailPage() {
     if (updated) {
       setOrder(updated);
       toast({ title: "Status updated", description: `${updated.reference} → ${STATUS_CONFIG[updated.status].label}` });
+      // Customer status email (no-op until SMTP is configured)
+      (async () => {
+        try {
+          const { data: sessionData } = await supabase.auth.getSession();
+          const token = sessionData.session?.access_token;
+          if (!token) return;
+          await fetch("/api/notify/status-changed", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ reference: order.reference }),
+          });
+        } catch {
+          /* ignore */
+        }
+      })();
     } else {
       toast({
         title: "Could not update status",

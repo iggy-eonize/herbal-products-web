@@ -31,6 +31,8 @@ const EMPTY_FORM = {
   images: "",
   in_stock: true,
   low_stock: false,
+  stock_quantity: "50",
+  low_stock_threshold: "10",
   featured: false,
   moq: "1",
 };
@@ -109,6 +111,8 @@ export default function AdminProductsPage() {
       images: fromLines(row.images),
       in_stock: row.in_stock ?? true,
       low_stock: row.low_stock ?? false,
+      stock_quantity: String(row.stock_quantity ?? 0),
+      low_stock_threshold: String(row.low_stock_threshold ?? 10),
       featured: row.featured ?? false,
       moq: String(row.moq ?? 1),
     });
@@ -136,6 +140,8 @@ export default function AdminProductsPage() {
       thumbnail: images[0] || null,
       in_stock: form.in_stock,
       low_stock: form.low_stock,
+      stock_quantity: Math.max(0, Math.round(Number(form.stock_quantity) || 0)),
+      low_stock_threshold: Math.max(0, Math.round(Number(form.low_stock_threshold) || 0)),
       featured: form.featured,
       moq: Math.max(1, Math.round(Number(form.moq) || 1)),
     };
@@ -290,6 +296,9 @@ export default function AdminProductsPage() {
                     <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-muted text-muted-foreground">
                       {product.category === "oil" ? "Oil" : "Capsules"}
                     </span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 text-blue-700">
+                      {product.stockQuantity} in stock
+                    </span>
                   </div>
 
                   <div className="flex items-center gap-3 mt-3">
@@ -423,6 +432,14 @@ export default function AdminProductsPage() {
                   </PremiumButton>
                   <span className="text-xs text-muted-foreground">Uploads to the product-images bucket</span>
                 </div>
+              </div>
+              <div>
+                <label className={labelCls}>Stock quantity</label>
+                <input type="number" min="0" className={inputCls} value={form.stock_quantity} onChange={(e) => setForm({ ...form, stock_quantity: e.target.value })} />
+              </div>
+              <div>
+                <label className={labelCls}>Low-stock alert at</label>
+                <input type="number" min="0" className={inputCls} value={form.low_stock_threshold} onChange={(e) => setForm({ ...form, low_stock_threshold: e.target.value })} />
               </div>
               <div className="sm:col-span-2 flex flex-wrap items-center gap-5 pt-1">
                 {([

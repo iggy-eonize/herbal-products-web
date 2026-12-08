@@ -160,6 +160,22 @@ export default function CheckoutPage() {
       // Clear cart after successful order
       await clearCart();
 
+      // Fire-and-forget transactional emails (no-op until SMTP is configured)
+      (async () => {
+        try {
+          const { data: sessionData } = await supabase.auth.getSession();
+          const token = sessionData.session?.access_token;
+          if (!token) return;
+          await fetch("/api/notify/order-created", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ reference: orderRef }),
+          });
+        } catch {
+          /* notification failures never block checkout */
+        }
+      })();
+
       setLoading(false);
       router.push(`/checkout/success?ref=${orderRef}`);
     } catch (error) {

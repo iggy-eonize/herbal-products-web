@@ -18,6 +18,8 @@ export interface Product {
   thumbnail: string;
   inStock: boolean;
   lowStock?: boolean;
+  stockQuantity: number;
+  lowStockThreshold: number;
   featured: boolean;
   isQuoteOnly?: boolean;
   moq: number;
@@ -207,6 +209,8 @@ export function mapProductRow(row: any): Product {
     thumbnail: row?.thumbnail || images[0] || "",
     inStock: row?.in_stock ?? false,
     lowStock: row?.low_stock ?? false,
+    stockQuantity: row?.stock_quantity ?? 0,
+    lowStockThreshold: row?.low_stock_threshold ?? 10,
     featured: row?.featured ?? false,
     isQuoteOnly: row?.is_quote_only ?? false,
     moq: row?.moq ?? 1,
