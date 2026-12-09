@@ -171,3 +171,16 @@ export async function setOrderStatus(
   }
   return data ? mapOrderRow(data) : null;
 }
+
+/** Customer-friendly status copy for the account area. */
+export const CUSTOMER_STATUS_CONFIG: Record<
+  string,
+  { label: string; color: string; bg: string; dot: string }
+> = {
+  pending_payment: { label: "Awaiting payment", color: "text-yellow-800", bg: "bg-yellow-100", dot: "bg-yellow-500" },
+  confirmed: { label: "Payment received", color: "text-blue-800", bg: "bg-blue-100", dot: "bg-blue-500" },
+  processing: { label: "Preparing your order", color: "text-purple-800", bg: "bg-purple-100", dot: "bg-purple-500" },
+  shipped: { label: "Shipped", color: "text-indigo-800", bg: "bg-indigo-100", dot: "bg-indigo-500" },
+  delivered: { label: "Delivered", color: "text-green-800", bg: "bg-green-100", dot: "bg-green-500" },
+  cancelled: { label: "Cancelled", color: "text-red-800", bg: "bg-red-100", dot: "bg-red-500" },
+};

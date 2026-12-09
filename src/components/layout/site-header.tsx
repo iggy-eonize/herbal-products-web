@@ -103,6 +103,12 @@ export function SiteHeader() {
               <div className="hidden sm:block w-20 h-9 rounded-xl bg-muted animate-pulse" aria-hidden="true" />
             ) : user ? (
               <div className="hidden sm:flex items-center gap-2">
+                <Link
+                  href="/account/orders"
+                  className="px-3 py-2 rounded-xl text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors"
+                >
+                  My Orders
+                </Link>
                 <span className="text-sm text-muted-foreground max-w-[140px] truncate" title={user.email}>
                   {user.email}
                 </span>
@@ -165,6 +171,13 @@ export function SiteHeader() {
             <div className="pt-2 border-t border-border space-y-1">
               {user ? (
                 <>
+                  <Link
+                    href="/account/orders"
+                    onClick={() => setMenuOpen(false)}
+                    className="block px-3 py-2.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-accent/60"
+                  >
+                    My Orders
+                  </Link>
                   <p className="px-3 py-2 text-xs text-muted-foreground truncate">{user.email}</p>
                   <button
                     onClick={handleSignOut}
